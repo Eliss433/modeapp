@@ -1,4 +1,44 @@
+import { useEffect, useState } from 'react';
+
 import Header from '../Header';
+import Home from './Home';
+import OutfitSuggestions from './OutfitSuggestions';
+//welche Unterseite angezeigt wird, ohne die gesamte Webseite neuzuladen
+function App() {
+
+    const [page, setPage] = useState(window.location.hash);
+
+    useEffect(() => {
+
+        function handleNavigation() {
+            setPage(window.location.hash);
+        }
+
+        window.addEventListener('hashchange', handleNavigation);
+
+        return () => {
+            window.removeEventListener('hashchange', handleNavigation);
+        };
+
+    }, []);
+
+    return (
+        <>
+            <Header />
+
+            {page === '#/outfit-vorschlaege'
+                ? <OutfitSuggestions />
+                : <Home />
+            }
+        </>
+    );
+}
+
+export default App;
+
+
+
+/**import Header from '../Header';
 import Home from './Home';
 
 
@@ -12,6 +52,7 @@ function App() {
 }
 
 export default App;
+    */
 
 
 
