@@ -1,6 +1,9 @@
 package com.example.backend.user;
 
 import org.springframework.web.bind.annotation.*;
+
+import com.example.backend.user.dto.UserResponse;
+
 import java.util.List;
 
 @RestController
@@ -14,7 +17,7 @@ public class UserController {
     }
 
     @GetMapping
-    public List<User> getAllUsers() {
+    public List<UserResponse> getAllUsers() {
         return userService.getAllUsers();
     }
 

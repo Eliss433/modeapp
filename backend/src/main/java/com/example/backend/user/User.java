@@ -26,9 +26,6 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @OneToMany(mappedBy = "owner")
-    private List<Item> items = new ArrayList<>();
-
     // Getter und Setter
 
     public String getUsername(){
@@ -45,14 +42,6 @@ public class User {
 
     public void setMail(String mail){
         this.email = mail;
-    }
-
-    public ArrayList<Item> getWardrobe(){
-        return new ArrayList<>(items);    
-    }
-
-    public void setWardrobe(ArrayList<Item> items){
-        this.items = items;
     }
 
     public Long getId() {
