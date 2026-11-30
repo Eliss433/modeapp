@@ -1,5 +1,8 @@
 package com.example.backend.user;
 import org.springframework.stereotype.Service;
+
+import com.example.backend.user.dto.UserResponse;
+
 import java.util.List;
 
 @Service
@@ -11,9 +14,15 @@ public class UserService {
         this.userRepository = userRepository;
     }
 
-    public List<User> getAllUsers() {
-        return userRepository.findAll();
-    }
+    public List<UserResponse> getAllUsers() {
+    return userRepository.findAll().stream()
+        .map(user -> new UserResponse(
+            user.getId(),
+            user.getUsername(),
+            user.getMail()
+        ))
+        .toList();
+}
 
     public User getUserById(Long id) {
         return userRepository.findById(id)
