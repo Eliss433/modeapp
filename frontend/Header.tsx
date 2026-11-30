@@ -27,6 +27,12 @@ export default function Header() {
                         </li>
 
                         <li>
+                            <a href="#/meine-kombinationen">
+                                Meine Kombinationen
+                            </a>
+                        </li>
+
+                        <li>
                             <a href="#">Styl-Polizei</a>
                         </li>
 
@@ -43,7 +49,7 @@ export default function Header() {
                         </li>
 
                         <li>
-                            <a href="#">About</a>
+                            <a href="#/spiegel">Spiegel</a>
                         </li>
                     </ul>
                 </div>

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-interface Item {
+interface Item { //wie ein Item.Objekt aufgebaut ist
     id: number;
     name: string;
     color: string | null;
@@ -9,24 +9,26 @@ interface Item {
 
 export default function OutfitSuggestions() {
 
-    const ownerId = 1;
+    const ownerId = 1; //vorläufig
 
-    const [season, setSeason] = useState('');
-    const [occasion, setOccasion] = useState('');
+    const [season, setSeason] = useState(''); //string
+    const [occasion, setOccasion] = useState(''); //string
 
-    const [items, setItems] = useState<Item[]>([]);
+    const [items, setItems] = useState<Item[]>([]); //liste
     const [suggestions, setSuggestions] = useState<number[][]>([]);
 
     const [loading, setLoading] = useState(false);
     const [searched, setSearched] = useState(false);
     const [error, setError] = useState('');
+    const [appliedFilters, setAppliedFilters] = useState({ season: '', occasion: '' }); //merkt sich die filter
+    const [saving, setSaving] = useState(false);//
 
     // Ruft Kleidungsstücke und passende Outfit-Vorschläge ab
     async function loadSuggestions() {
 
         setLoading(true);
         setError('');
-        setSearched(false);
+        setSearched(false); //bereits eine Suche erfolgreich durchgeführt wurde
         setSuggestions([]);
 
         try {
@@ -62,6 +64,7 @@ export default function OutfitSuggestions() {
 
             setItems(itemsData);
             setSuggestions(suggestionsData);
+            setAppliedFilters({ season, occasion });
             setSearched(true);
 
         } catch {
@@ -70,7 +73,48 @@ export default function OutfitSuggestions() {
             setLoading(false);
         }
     }
+    /** Speichert einen ausgewählten Outfit-Vorschlag. */
+    async function saveOutfit(outfit: number[]) {
 
+        const name = window.prompt('Wie soll dein Outfit heißen?');
+
+        if (name === null || !name.trim() === '') {
+            return;
+        }
+
+        setSaving(true);
+
+        try {
+            const response = await fetch(`/api/combinations?ownerId=${ownerId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    name: name.trim(),
+                    description: null,
+                    season: appliedFilters.season || null,
+                    occasion: appliedFilters.occasion || null,
+                    itemIds: outfit
+                })
+            });
+
+            if (!response.ok) {
+                throw new Error('Speichern fehlgeschlagen');
+            }
+
+            window.alert('Outfit erfolgreich gespeichert!');
+
+        } catch {
+            window.alert('Das Outfit konnte nicht gespeichert werden.');
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    /*****************
+     * HTML-SUGGESTION *
+     ****************/
     return (
         <main style={{ padding: '32px' }}>
 
@@ -120,7 +164,7 @@ export default function OutfitSuggestions() {
 
                 <button
                     onClick={loadSuggestions}
-                    disabled={loading}
+                    disabled={loading || saving}
                 >
                     {loading ? 'Wird geladen...' : 'Outfits generieren'}
                 </button>
@@ -167,7 +211,12 @@ export default function OutfitSuggestions() {
                                 </p>
                             );
                         })}
-
+                        <button
+                            onClick={() => saveOutfit(outfit)}
+                            disabled={saving}
+                        >
+                            {saving ? 'Wird gespeichert...' : 'Outfit speichern'}
+                        </button>
                     </article>
                 ))}
 
@@ -176,3 +225,20 @@ export default function OutfitSuggestions() {
         </main>
     );
 }
+/**
+ * Nutzer wählt Sommer
+ *         ↓
+ * React merkt sich die Auswahl (State)
+ *         ↓
+ * Nutzer klickt auf den Button
+ *         ↓
+ * fetch() sendet eine GET-Anfrage
+ *         ↓
+ * Spring Boot berechnet die Outfits
+ *         ↓
+ * React erhält die Antwort
+ *         ↓
+ * setSuggestions() aktualisiert den State
+ *         ↓
+ * Die Outfits erscheinen auf der Webseite
+ */

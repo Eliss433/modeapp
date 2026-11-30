@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 import Header from '../Header';
 import Home from './Home';
 import OutfitSuggestions from './OutfitSuggestions';
+import SavedCombinations from './SavedCombinations';
+import Spiegel from './spiegel';
 //welche Unterseite angezeigt wird, ohne die gesamte Webseite neuzuladen
 function App() {
 
@@ -28,6 +30,10 @@ function App() {
 
             {page === '#/outfit-vorschlaege'
                 ? <OutfitSuggestions />
+                :page==='#/meine-kombinationen'
+                    ? <SavedCombinations />
+                    : page === '#/spiegel'
+                        ? <Spiegel />
                 : <Home />
             }
         </>
