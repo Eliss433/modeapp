@@ -2,7 +2,8 @@ package com.example.backend.combination;
 
 import com.example.backend.combination.dto.CombinationRequest;
 import com.example.backend.combination.dto.CombinationResponse;
-
+import com.example.backend.item.Season;
+import com.example.backend.item.Occasion;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
@@ -12,7 +13,8 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/combinations")
-public class CombinationController {
+public class CombinationController
+{
 
     private final CombinationService combinationService;
 
@@ -64,5 +66,15 @@ public class CombinationController {
             @RequestParam Long ownerId) {
 
         combinationService.deleteCombination(id, ownerId);
+    }
+    /** Generiert Outfit-Vorschläge passend zur Jahreszeit und zum Anlass. */
+    @GetMapping("/suggestions")
+    public List<List<Long>> getSuggestions(
+            @RequestParam Long ownerId,
+            @RequestParam(required = false) Season season,
+            @RequestParam(required = false) Occasion occasion) {
+
+        return combinationService.suggestCombinations(
+                ownerId, season, occasion);
     }
 }

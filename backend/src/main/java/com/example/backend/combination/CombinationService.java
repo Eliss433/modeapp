@@ -4,6 +4,9 @@ import com.example.backend.combination.dto.CombinationRequest;
 import com.example.backend.combination.dto.CombinationResponse;
 import com.example.backend.item.Item;
 import com.example.backend.item.ItemRepository;
+import com.example.backend.item.Category;
+import com.example.backend.item.Season;
+import com.example.backend.item.Occasion;
 import com.example.backend.user.User;
 import com.example.backend.user.UserRepository;
 
@@ -13,16 +16,19 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.http.HttpStatus;
 
 import java.util.List;
-/*
-bereits vorhandene Kleidungsstücke aus DB aussuchen und miteinander verknüpfen */
+import java.util.ArrayList;
+import java.util.Locale;
+import java.util.Set;
+import java.util.Comparator;
+
 @Service
-//Spring stellt die drei Repositories automatisch zur Verfügung
 public class CombinationService {
 
     private final CombinationRepository combinationRepository;
     private final ItemRepository itemRepository;
     private final UserRepository userRepository;
 
+    /** Initialisiert die benötigten Repositories. */
     public CombinationService(
             CombinationRepository combinationRepository,
             ItemRepository itemRepository,
@@ -33,35 +39,34 @@ public class CombinationService {
         this.userRepository = userRepository;
     }
 
+    // ==========================================
+    // CREATE
+    // ==========================================
+
     /** Erstellt eine neue Kombination. */
     @Transactional
     public CombinationResponse createCombination(
             CombinationRequest request, Long ownerId) {
-        //Besitzer in der Datenbank suchen
+
         User owner = userRepository.findById(ownerId)
                 .orElseThrow(() ->
                         new ResponseStatusException(
                                 HttpStatus.NOT_FOUND, "User not found"));
-        //Kleidungsstücke in der Datenbank suchen
 
         List<Item> items = itemRepository.findAllById(request.itemIds());
-        //Überprüfen, ob alle Items existieren
 
         if (items.size() != request.itemIds().size()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Invalid item IDs");
         }
-        //Überprüfen, wem die Items gehören
 
         for (Item item : items) {
             if (!item.getOwner().getId().equals(ownerId)) {
                 throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "Item belongs to another user");
+                        HttpStatus.BAD_REQUEST,
+                        "Item belongs to another user");
             }
         }
-
-        //Erstellen ein neues Objekt der Klasse Combination.java
-        //-->den Namen aus dem Request lesen und ihn im Combination-Objekt setzen
 
         Combination combination = new Combination();
 
@@ -77,6 +82,11 @@ public class CombinationService {
 
         return mapToResponse(savedCombination);
     }
+
+    // ==========================================
+    // READ
+    // ==========================================
+
     /** Ruft alle Kombinationen eines Nutzers ab. */
     @Transactional(readOnly = true)
     public List<CombinationResponse> getCombinationsByUser(Long ownerId) {
@@ -86,7 +96,8 @@ public class CombinationService {
                 .map(this::mapToResponse)
                 .toList();
     }
-    /** Ruft eine einzelne Kombination anhand ihrer ID ab. */
+
+    /** Ruft eine einzelne Kombination ab. */
     @Transactional(readOnly = true)
     public CombinationResponse getCombinationById(Long id) {
 
@@ -96,73 +107,277 @@ public class CombinationService {
 
         return mapToResponse(combination);
     }
+
+    // ==========================================
+    // UPDATE
+    // ==========================================
+
     /** Bearbeitet eine bestehende Kombination. */
     @Transactional
     public CombinationResponse updateCombination(
             Long id, CombinationRequest request, Long ownerId) {
 
-        // Bestehende Kombination suchen
         Combination combination = combinationRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Combination not found"));
 
-        // Besitzer der Kombination überprüfen
         if (!combination.getOwner().getId().equals(ownerId)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN, "Access denied");
         }
 
-        // Kleidungsstücke suchen
         List<Item> items = itemRepository.findAllById(request.itemIds());
 
-        // Überprüfen, ob alle Items existieren
         if (items.size() != request.itemIds().size()) {
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST, "Invalid item IDs");
         }
 
-        // Besitzer der Items überprüfen
         for (Item item : items) {
             if (!item.getOwner().getId().equals(ownerId)) {
                 throw new ResponseStatusException(
-                        HttpStatus.BAD_REQUEST, "Item belongs to another user");
+                        HttpStatus.BAD_REQUEST,
+                        "Item belongs to another user");
             }
         }
 
-        // Bestehende Kombination verändern
         combination.setName(request.name());
         combination.setDescription(request.description());
         combination.setOccasion(request.occasion());
         combination.setSeason(request.season());
         combination.setItems(items);
 
-        // Änderungen speichern
         Combination updatedCombination =
                 combinationRepository.save(combination);
 
         return mapToResponse(updatedCombination);
     }
+
+    // ==========================================
+    // DELETE
+    // ==========================================
+
     /** Löscht eine bestehende Kombination. */
     @Transactional
     public void deleteCombination(Long id, Long ownerId) {
 
-        // Kombination suchen
         Combination combination = combinationRepository.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND, "Combination not found"));
 
-        // Besitzer überprüfen
         if (!combination.getOwner().getId().equals(ownerId)) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN, "Access denied");
         }
 
-        // Kombination löschen
         combinationRepository.delete(combination);
     }
 
+    // ==========================================
+    // AUTOMATISCHE OUTFIT-VORSCHLÄGE
+    // ==========================================
 
-    // Entity in Response DTO umwandeln
+    /** Generiert Outfit-Vorschläge nach Jahreszeit und Anlass. */
+    @Transactional(readOnly = true)
+    public List<List<Long>> suggestCombinations(
+            Long ownerId, Season season, Occasion occasion) {
+
+        // Verfügbare und passende Kleidungsstücke abrufen
+        List<Item> items = itemRepository.findByOwnerId(ownerId)
+                .stream()
+                .filter(item -> !item.isBorrowed())
+                .filter(item -> season == null
+                        || item.getSeason() == season
+                        || item.getSeason() == Season.ALL_SEASONS)
+                .filter(item -> occasion == null
+                        || item.getOccasion() == occasion)
+                .sorted(Comparator.comparing(Item::getId))
+                .toList();
+
+        // Kleidungsstücke nach Kategorien aufteilen
+        List<Item> tops = filterByCategory(items, Category.TOP);
+        List<Item> bottoms = filterByCategory(items, Category.BOTTOM);
+        List<Item> shoes = filterByCategory(items, Category.SHOES);
+        List<Item> fullBody = filterByCategory(items, Category.FULL_BODY);
+        List<Item> jewelry = filterByCategory(items, Category.JEWELRY);
+        List<Item> accessories = filterByCategory(items, Category.ACCESSORIES);
+
+        List<List<Long>> suggestions = new ArrayList<>();
+
+        // Variante 1: Oberteil + Unterteil
+        for (Item top : tops) {
+            for (Item bottom : bottoms) {
+
+                if (colorsMatch(top, bottom)) {
+
+                    addOutfitSuggestions(
+                            List.of(top, bottom),
+                            shoes,
+                            jewelry,
+                            accessories,
+                            suggestions
+                    );
+                }
+            }
+        }
+
+        // Variante 2: Ganzkörperkleidung
+        for (Item clothing : fullBody) {
+
+            addOutfitSuggestions(
+                    List.of(clothing),
+                    shoes,
+                    jewelry,
+                    accessories,
+                    suggestions
+            );
+        }
+
+        return suggestions;
+    }
+
+    // ==========================================
+    // HILFSMETHODEN FÜR OUTFIT-VORSCHLÄGE
+    // ==========================================
+
+    /** Filtert Kleidungsstücke nach einer Kategorie. */
+    private List<Item> filterByCategory(
+            List<Item> items, Category category) {
+
+        return items.stream()
+                .filter(item -> item.getCategory() == category)
+                .toList();
+    }
+
+    /** Ergänzt ein Grundoutfit um passende Schuhe. */
+    private void addOutfitSuggestions(
+            List<Item> baseOutfit,
+            List<Item> shoes,
+            List<Item> jewelry,
+            List<Item> accessories,
+            List<List<Long>> suggestions) {
+
+        List<Item> matchingShoes = shoes.stream()
+                .filter(shoe -> matchesOutfit(shoe, baseOutfit))
+                .toList();
+
+        // Falls keine passenden Schuhe vorhanden sind
+        if (matchingShoes.isEmpty()) {
+
+            addFinalOutfit(
+                    baseOutfit,
+                    jewelry,
+                    accessories,
+                    suggestions
+            );
+
+        } else {
+
+            // Ein Vorschlag pro passendem Paar Schuhe
+            for (Item shoe : matchingShoes) {
+
+                List<Item> outfit = new ArrayList<>(baseOutfit);
+                outfit.add(shoe);
+
+                addFinalOutfit(
+                        outfit,
+                        jewelry,
+                        accessories,
+                        suggestions
+                );
+            }
+        }
+    }
+
+    /** Ergänzt Schmuck und Accessoires und erzeugt die ID-Liste. */
+    private void addFinalOutfit(
+            List<Item> baseOutfit,
+            List<Item> jewelry,
+            List<Item> accessories,
+            List<List<Long>> suggestions) {
+
+        List<Item> outfit = new ArrayList<>(baseOutfit);
+
+        // Erstes passendes Schmuckstück ergänzen
+        jewelry.stream()
+                .filter(item -> matchesOutfit(item, outfit))
+                .findFirst()
+                .ifPresent(outfit::add);
+
+        // Erstes passendes Accessoire ergänzen
+        accessories.stream()
+                .filter(item -> matchesOutfit(item, outfit))
+                .findFirst()
+                .ifPresent(outfit::add);
+
+        // Outfit in eine Liste von Item-IDs umwandeln
+        List<Long> itemIds = outfit.stream()
+                .map(Item::getId)
+                .toList();
+
+        suggestions.add(itemIds);
+    }
+
+    /** Prüft, ob ein Item farblich zum gesamten Outfit passt. */
+    private boolean matchesOutfit(Item item, List<Item> outfit) {
+
+        return outfit.stream()
+                .allMatch(existingItem -> colorsMatch(item, existingItem));
+    }
+
+    /** Prüfe anhand einfacher Regeln, ob zwei Farben zusammenpassen. */
+    private boolean colorsMatch(Item first, Item second) {
+
+        String color1 = normalizeColor(first.getColor());
+        String color2 = normalizeColor(second.getColor());
+
+        Set<String> neutralColors = Set.of(
+                "black", "white", "gray", "beige", "cream"
+        );
+
+        // Fehlende Farben schließen ein Item nicht aus
+        if (color1.isBlank() || color2.isBlank()) {
+            return true;
+        }
+
+        // Gleiche oder neutrale Farben erlauben
+        return color1.equals(color2)
+                || neutralColors.contains(color1)
+                || neutralColors.contains(color2);
+    }
+
+    /** Vereinheitlicht deutsche und englische Farbbezeichnungen. */
+    private String normalizeColor(String color) {
+
+        if (color == null) {
+            return "";
+        }
+
+        return switch (color.trim().toLowerCase(Locale.ROOT)) {
+
+            case "schwarz" -> "black";
+            case "weiß", "weiss" -> "white";
+            case "grau", "grey" -> "gray";
+            case "rot" -> "red";
+            case "blau" -> "blue";
+            case "grün", "gruen" -> "green";
+            case "gelb" -> "yellow";
+            case "braun" -> "brown";
+            case "rosa" -> "pink";
+            case "lila", "violett" -> "purple";
+            case "creme" -> "cream";
+            case "golden" -> "gold";
+            case "silber" -> "silver";
+
+            default -> color.trim().toLowerCase(Locale.ROOT);
+        };
+    }
+
+    // ==========================================
+    // DTO MAPPING
+    // ==========================================
+
+    /** Wandelt eine Entity in ein Response-DTO um. */
     private CombinationResponse mapToResponse(Combination combination) {
 
         return new CombinationResponse(
@@ -178,36 +393,30 @@ public class CombinationService {
                         .toList()
         );
     }
-/*
-     React / Postman
-           │
-           ▼
-    CombinationRequest
-           │
-           ▼
-    CombinationService
-           │
-           ├── Besitzer suchen
-           ├── Kleidungsstücke suchen
-           ├── Daten überprüfen
-           ├── Combination-Objekt erstellen
-           └── Kombination speichern
-           │
-           ▼
-    CombinationResponse
-           │
-           ▼
-
-    React / Postman
-    React / Postman
-       ↕ HTTP
-    CombinationController
-           ↕
-    CombinationService
-           ↕
-    CombinationRepository
-           ↕
-    PostgreSQL
-
-*/
 }
+/**
+Kleidungsstücke aus der Datenbank laden
+                 ↓
+Ausgeliehene Kleidung ausschließen
+                 ↓
+Jahreszeit und Anlass filtern
+                 ↓
+Nach Kategorien aufteilen
+                 ↓
+                         ┌─────────┴─────────┐
+                         ↓                   ↓
+Oberteil + Unterteil    Kleid / Jumpsuit
+       ↓                   ↓
+               └─────────┬─────────┘
+               ↓
+Farben überprüfen
+                 ↓
+Schuhe ergänzen
+                 ↓
+Schmuck ergänzen
+                 ↓
+Accessoires ergänzen
+                 ↓
+Outfit-Vorschläge
+
+ */

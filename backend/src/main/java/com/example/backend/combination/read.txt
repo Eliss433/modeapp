@@ -5,9 +5,24 @@ updateCombination()	Kombination bearbeiten
 deleteCombination()	Kombination lösche
 
 
-
+/*Docker starten win*/
 PS C:\Users\eless\modeapp>
 docker compose -f infrastructure/docker/docker-compose.yml up -d
 docker ps
 cd backend
 .\mvnw.cmd spring-boot:run
+---------------------------
+Postmann
+
+http://localhost:8080/api/combinations/user/1
+http://localhost:8080/api/combinations/suggestions?ownerId=1
+http://localhost:8080/api/combinations/suggestions?ownerId=1&season=WINTER
+http://localhost:8080/api/combinations/suggestions?ownerId=1&season=SUMMER
+--------------------------------------------------------------------------
+Der Anlass bleibt optional. Wenn der Nutzer jedoch einen Anlass auswählt,
+müssen beide Kleidungsstücke zu diesem Anlass passen.
+Dadurch kann auch eine leere Vorschlagsliste entstehen.
+-------------------------------
+PostgreSQL DB öffnen
+docker exec -it my-project-db psql -U myapp -d myapp
+UPDATE items SET borrowed = true WHERE id = 1 AND owner_id = 1;
