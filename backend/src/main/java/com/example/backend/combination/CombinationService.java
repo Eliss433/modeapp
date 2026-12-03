@@ -21,6 +21,10 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.Comparator;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Sort;
+
 @Service
 public class CombinationService {
 
@@ -95,6 +99,27 @@ public class CombinationService {
                 .stream()
                 .map(this::mapToResponse)
                 .toList();
+    }
+    /** Ruft gespeicherte Kombinationen seitenweise und gefiltert ab. */
+    @Transactional(readOnly = true)
+    public Page<CombinationResponse> getPaginatedCombinations(
+            Long ownerId, int page, int size,
+            String name, Season season, Occasion occasion) {
+
+        // Überprüft die übergebenen Seitenparameter
+        if (page < 0 || size < 1 || size > 100) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST, "Invalid pagination parameters");
+        }
+
+        // Legt Seitennummer, Seitengröße und Sortierung fest
+        PageRequest pageRequest = PageRequest.of(
+                page, size, Sort.by("id").ascending());
+
+        // Filtert die Kombinationen und lädt die angeforderte Seite
+        return combinationRepository.findFilteredCombinations(
+                        ownerId, name, season, occasion, pageRequest)
+                .map(this::mapToResponse);
     }
 
     /** Ruft eine einzelne Kombination ab. */

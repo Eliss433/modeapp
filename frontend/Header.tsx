@@ -28,16 +28,12 @@ export default function Header() {
 
                         <li>
                             <a href="#/meine-kombinationen">
-                                Meine Kombinationen
+                                gespeicherte Vorschläge
                             </a>
                         </li>
 
                         <li>
-                            <a href="#">Styl-Polizei</a>
-                        </li>
-
-                        <li>
-                            <a href="#">eigene Kombi hinterlegen</a>
+                            <a href="#/eigene-kombination">eigene Kombi hinterlegen</a>
                         </li>
 
                         <li>

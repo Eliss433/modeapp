@@ -8,7 +8,7 @@ import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
-
+import org.springframework.data.web.PagedModel;
 import java.util.List;
 
 @RestController
@@ -33,11 +33,26 @@ public class CombinationController
     }
 
     /** Alle Kombinationen eines Nutzers abrufen. */
-    @GetMapping("/user/{userId}")
+    @GetMapping(value = "/user/{userId}", params = "!page")
     public List<CombinationResponse> getCombinationsByUser(
             @PathVariable Long userId) {
 
         return combinationService.getCombinationsByUser(userId);
+    }
+    /** Ruft Kombinationen eines Nutzers mit Pagination und Filtern ab. */
+    @GetMapping(value = "/user/{userId}", params = "page")
+    public PagedModel<CombinationResponse> getPaginatedCombinations(
+            @PathVariable Long userId,
+            @RequestParam int page,
+            @RequestParam(defaultValue = "5") int size,
+            @RequestParam(defaultValue = "") String name,
+            @RequestParam(required = false) Season season,
+            @RequestParam(required = false) Occasion occasion) {
+
+        return new PagedModel<>(
+                combinationService.getPaginatedCombinations(
+                        userId, page, size, name, season, occasion)
+        );
     }
 
     /** Einzelne Kombination abrufen. */

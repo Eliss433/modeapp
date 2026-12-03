@@ -1,10 +1,10 @@
 /**
  *
- * Combination[]	Array mit gespeicherten Outfits
- * setCombinations()	Speichert die erhaltenen Outfits im State
- * useEffect()	Führt beim Öffnen der Unterseite den Datenabruf aus
- * map()	Erstellt für jedes gespeicherte Outfit eine Karte
- * find()	Findet das Kleidungsstück anhand seiner ID
+ * Combination[]    Array mit gespeicherten Outfits
+ * setCombinations()    Speichert die erhaltenen Outfits im State
+ * useEffect()  Führt beim Öffnen der Unterseite den Datenabruf aus
+ * map()    Erstellt für jedes gespeicherte Outfit eine Karte
+ * find()   Findet das Kleidungsstück anhand seiner ID
  *
  */
 import { useEffect, useState } from 'react';
@@ -13,13 +13,30 @@ interface Combination {
     id: number;
     name: string;
     itemIds: number[];
+    description: string | null;
+    season: string | null;
+    occasion: string | null;
+}
+
+// Aufbau der paginierten Antwort vom Backend
+interface PaginatedResponse {
+    content: Combination[];
+    page: {
+        size: number;
+        number: number;
+        totalElements: number;
+        totalPages: number;
+    };
 }
 
 interface Item {
     id: number;
     name: string;
     color: string | null;
+    category: string;
+    borrowed: boolean;
 }
+
 export default function SavedCombinations() {
 
     const ownerId = 1;
@@ -31,14 +48,30 @@ export default function SavedCombinations() {
     const [deleting, setDeleting] = useState(false);
     const [editing, setEditing] = useState(false);
 
+    // Speichert die Kombination, die aktuell bearbeitet wird
+    const [editingCombination, setEditingCombination] =
+        useState<Combination | null>(null);
+
+    // Speichert die aktuelle Seite und die Gesamtanzahl der Seiten
+    const [page, setPage] = useState(0);
+    const [totalPages, setTotalPages] = useState(0);
+    const [reloadVersion, setReloadVersion] = useState(0);
+
+    const size = 2; // Anzahl der Kombinationen pro Seite
+
+
     /** Lädt gespeicherte Kombinationen und Kleidungsstücke. */
     useEffect(() => {
 
         async function loadCombinations() {
 
+            // Zeigt den Ladezustand auch beim Seitenwechsel an
+            setLoading(true);
+            setError('');
+
             try {
                 const response = await fetch(
-                    `/api/combinations/user/${ownerId}`
+                    `/api/combinations/user/${ownerId}?page=${page}&size=${size}`
                 );
 
                 const itemsResponse = await fetch(
@@ -49,7 +82,17 @@ export default function SavedCombinations() {
                     throw new Error('API-Anfrage fehlgeschlagen');
                 }
 
-                setCombinations(await response.json());
+                // Liest die Kombinationen und Seiteninformationen aus der Antwort
+                const data: PaginatedResponse = await response.json();
+
+                setCombinations(data.content);
+                setTotalPages(data.page.totalPages);
+
+                // Verhindert eine ungültige Seite nach dem Löschen
+                if (page > 0 && page >= data.page.totalPages) {
+                    setPage(Math.max(0, data.page.totalPages - 1));
+                }
+
                 setItems(await itemsResponse.json());
 
             } catch {
@@ -61,9 +104,9 @@ export default function SavedCombinations() {
 
         loadCombinations();
 
-    }, []
+    }, [page, reloadVersion]);
 
-    );
+
     /** Löscht eine gespeicherte Kombination. */
     async function deleteCombination(id: number) {
 
@@ -89,13 +132,18 @@ export default function SavedCombinations() {
                 previous.filter(combination => combination.id !== id)
             );
 
+            // Lädt die aktuelle Seite nach dem Löschen erneut
+            setReloadVersion(previous => previous + 1);
+
         } catch {
             window.alert('Das Outfit konnte nicht gelöscht werden.');
         } finally {
             setDeleting(false);
         }
     }
-    /** Ändert den Namen einer gespeicherten Kombination. */
+
+
+    /** Lädt eine gespeicherte Kombination zur Bearbeitung. */
     async function editCombination(id: number) {
 
         setEditing(true);
@@ -107,48 +155,105 @@ export default function SavedCombinations() {
                 throw new Error('Laden fehlgeschlagen');
             }
 
-            const combination = await response.json();
+            const combination: Combination = await response.json();
 
-            const name = window.prompt(
-                'Neuer Outfit-Name:',
-                combination.name
-            );
+            // Speichert die bisherige Kombination zur Bearbeitung
+            setEditingCombination(combination);
 
-            if (name === null || !name.trim()) {
+        } catch {
+            window.alert('Das Outfit konnte nicht geladen werden.');
+        } finally {
+            setEditing(false);
+        }
+    }
+
+
+    /** Speichert die Änderungen einer bestehenden Kombination. */
+    async function updateCombination() {
+
+        if (!editingCombination) {
+            return;
+        }
+
+        // Prüft, ob ein Name eingegeben wurde
+        if (!editingCombination.name.trim()) {
+            window.alert('Bitte einen Namen eingeben.');
+            return;
+        }
+
+        // Prüft, ob mindestens ein Kleidungsstück ausgewählt wurde
+        if (editingCombination.itemIds.length === 0) {
+            window.alert('Bitte mindestens ein Kleidungsstück auswählen.');
+            return;
+        }
+
+        // Ermittelt die ausgewählten Kleidungsstücke
+        const selectedItems = items.filter(item =>
+            editingCombination.itemIds.includes(item.id)
+        );
+
+        // Prüft die vorhandenen Kleidungskategorien
+        const hasTop = selectedItems.some(item => item.category === 'TOP');
+        const hasBottom = selectedItems.some(item => item.category === 'BOTTOM');
+        const hasFullBody = selectedItems.some(item => item.category === 'FULL_BODY');
+        const hasShoes = selectedItems.some(item => item.category === 'SHOES');
+
+        // Prüft, ob das Outfit vollständig ist
+        const isComplete = (hasFullBody || (hasTop && hasBottom)) && hasShoes;
+
+        // Warnt bei unvollständigen Outfits, ohne das Speichern zu verbieten
+        if (!isComplete) {
+            if (!window.confirm(
+                'Dein Outfit ist möglicherweise unvollständig. ' +
+                'Möchtest du es trotzdem speichern?'
+            )) {
                 return;
             }
+        }
 
-            const updateResponse = await fetch(
-                `/api/combinations/${id}?ownerId=${ownerId}`,
+        setEditing(true);
+
+        try {
+            const response = await fetch(
+                `/api/combinations/${editingCombination.id}?ownerId=${ownerId}`,
                 {
                     method: 'PUT',
                     headers: {
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({
-                        name: name.trim(),
-                        description: combination.description,
-                        season: combination.season,
-                        occasion: combination.occasion,
-                        itemIds: combination.itemIds
+                        name: editingCombination.name.trim(),
+                        description: editingCombination.description,
+                        season: editingCombination.season,
+                        occasion: editingCombination.occasion,
+                        itemIds: editingCombination.itemIds
                     })
                 }
             );
 
-            if (!updateResponse.ok) {
+            if (!response.ok) {
                 throw new Error('Bearbeiten fehlgeschlagen');
             }
 
-            const updated = await updateResponse.json();
+            const updated: Combination = await response.json();
 
+            // Aktualisiert die bearbeitete Kombination in der Anzeige
             setCombinations(previous =>
                 previous.map(combination =>
-                    combination.id === id ? updated : combination
+                    combination.id === updated.id ? updated : combination
                 )
             );
 
+            // Lädt die aktuelle Seite nach dem Bearbeiten erneut
+            setReloadVersion(previous => previous + 1);
+
+            // Schließt den Bearbeitungsbereich
+            setEditingCombination(null);
+
+            window.alert('Kombination erfolgreich bearbeitet.');
+
         } catch {
-            window.alert('Das Outfit konnte nicht bearbeitet werden.');
+            window.alert('Die Kombination konnte nicht gespeichert werden.');
         } finally {
             setEditing(false);
         }
@@ -158,6 +263,63 @@ export default function SavedCombinations() {
         <main style={{ padding: '32px' }}>
 
             <h1>Meine Kombinationen</h1>
+
+            {/* Bearbeitungsbereich für die ausgewählte Kombination */}
+            {editingCombination && (
+                <section>
+                    <h2>Kombination bearbeiten</h2>
+
+                    <label>
+                        Name:
+                        <input
+                            type="text"
+                            value={editingCombination.name}
+                            onChange={event => setEditingCombination({
+                                ...editingCombination,
+                                name: event.target.value
+                            })}
+                        />
+                    </label>
+
+                    <h3>Kleidungsstücke auswählen</h3>
+
+                    {items
+                        .filter(item => !item.borrowed ||
+                            editingCombination.itemIds.includes(item.id))
+                        .map(item => (
+                            <div key={item.id}>
+                                <label>
+                                    <input
+                                        type="checkbox"
+                                        checked={editingCombination.itemIds.includes(item.id)}
+                                        onChange={() => {
+                                            const selectedIds = editingCombination.itemIds;
+
+                                            setEditingCombination({
+                                                ...editingCombination,
+                                                itemIds: selectedIds.includes(item.id)
+                                                    ? selectedIds.filter(id => id !== item.id)
+                                                    : [...selectedIds, item.id]
+                                            });
+                                        }}
+                                    />
+                                    {item.name} – {item.color}
+                                </label>
+                            </div>
+                        ))}
+
+                    <button
+                        onClick={updateCombination}
+                        disabled={editing}
+                    >
+                        Änderungen speichern
+                    </button>
+
+                    <button onClick={() => setEditingCombination(null)}>
+                        Abbrechen
+                    </button>
+                </section>
+            )}
 
             {loading && <p>Wird geladen...</p>}
 
@@ -199,12 +361,14 @@ export default function SavedCombinations() {
                                 </p>
                             );
                         })}
+
                         <button
                             onClick={() => deleteCombination(combination.id)}
                             disabled={deleting}
                         >
                             Löschen
                         </button>
+
                         <button
                             onClick={() => editCombination(combination.id)}
                             disabled={editing || deleting}
@@ -217,7 +381,27 @@ export default function SavedCombinations() {
 
             </div>
 
+            {/* Navigation zwischen den Seiten */}
+            <div>
+                <button
+                    disabled={page === 0 || loading || editing || deleting}
+                    onClick={() => setPage(previous => previous - 1)}
+                >
+                    Zurück
+                </button>
+
+                <span>
+                    Seite {totalPages === 0 ? 0 : page + 1} von {totalPages}
+                </span>
+
+                <button
+                    disabled={page + 1 >= totalPages || loading || editing || deleting}
+                    onClick={() => setPage(previous => previous + 1)}
+                >
+                    Weiter
+                </button>
+            </div>
+
         </main>
     );
 }
-

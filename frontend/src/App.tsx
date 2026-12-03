@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 
 import Header from '../Header';
 import Home from './Home';
+//Unterseiten Funktionen
+import CreateCombination from './CreateCombination';
 import OutfitSuggestions from './OutfitSuggestions';
 import SavedCombinations from './SavedCombinations';
 import Spiegel from './spiegel';
@@ -30,11 +32,13 @@ function App() {
 
             {page === '#/outfit-vorschlaege'
                 ? <OutfitSuggestions />
-                :page==='#/meine-kombinationen'
+                : page === '#/meine-kombinationen'
                     ? <SavedCombinations />
-                    : page === '#/spiegel'
-                        ? <Spiegel />
-                : <Home />
+                    : page === '#/eigene-kombination'
+                        ? <CreateCombination />
+                        : page === '#/spiegel'
+                            ? <Spiegel />
+                            : <Home />
             }
         </>
     );
