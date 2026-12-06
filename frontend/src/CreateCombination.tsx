@@ -7,12 +7,16 @@ interface Item {
     name: string;
     color: string | null;
     category: string;
+    subCategory: string; // Unterkategorie des Kleidungsstücks
     borrowed: boolean;
 }
 
 //Unterseite zum manuellen Zusammenstellen eigener Outfits
 export default function CreateCombination() {
     const ownerId = 1; // vorläufig, bis die Anmeldung umgesetzt ist
+    // Speichert die Filter für die Kleidungsarten
+    const [categoryFilter, setCategoryFilter] = useState('');
+    const [subCategoryFilter, setSubCategoryFilter] = useState('');
 
     const [items, setItems] = useState<Item[]>([]);
     const [error, setError] = useState('');
@@ -71,27 +75,57 @@ export default function CreateCombination() {
                 selectedItemIds.includes(item.id)
             );
 
-        // Prüft, welche Kleidungskategorien vorhanden sind
-            const hasTop = selectedItems.some(item => item.category === 'TOP');
-            const hasBottom = selectedItems.some(item => item.category === 'BOTTOM');
-            const hasFullBody = selectedItems.some(item => item.category === 'FULL_BODY');
-            const hasShoes = selectedItems.some(item => item.category === 'SHOES');
+            // Prüft, welche Kleidungskategorien vorhanden sind
+            // Zählt die ausgewählten Kleidungsstücke nach Kategorien
+            const topCount = selectedItems.filter(item => item.category === 'TOP').length;
+            const bottomCount = selectedItems.filter(item => item.category === 'BOTTOM').length;
+            const fullBodyCount = selectedItems.filter(item => item.category === 'FULL_BODY').length;
+            const shoesCount = selectedItems.filter(item => item.category === 'SHOES').length;
 
-        // Prüft, ob das Outfit vollständig ist
-            const isComplete = (hasFullBody || (hasTop && hasBottom)) && hasShoes;
+            // Sammelt Hinweise zu ungewöhnlichen oder unvollständigen Outfits
+            const warnings: string[] = [];
 
-        // Warnt bei unvollständigen Outfits, erlaubt aber trotzdem das Speichern
+            // Prüft, ob das Outfit vollständig ist
+            const isComplete =
+                (fullBodyCount > 0 || (topCount > 0 && bottomCount > 0))
+                && shoesCount > 0;
+
             if (!isComplete) {
+                warnings.push('Dein Outfit ist möglicherweise unvollständig.');
+            }
+
+            // Prüft, ob mehrere Unterteile ausgewählt wurden
+            if (bottomCount > 1) {
+                warnings.push('Du hast mehrere Hosen oder Röcke ausgewählt.');
+            }
+
+            // Prüft, ob mehrere Paar Schuhe ausgewählt wurden
+            if (shoesCount > 1) {
+                warnings.push('Du hast mehrere Paar Schuhe ausgewählt.');
+            }
+
+            // Prüft, ob mehrere Ganzkörper-Kleidungsstücke ausgewählt wurden
+            if (fullBodyCount > 1) {
+                warnings.push('Du hast mehrere Kleider oder Jumpsuits ausgewählt.');
+            }
+
+            // Prüft, ob ein Kleid oder Jumpsuit mit einem Unterteil kombiniert wurde
+            if (fullBodyCount > 0 && bottomCount > 0) {
+                warnings.push('Du hast ein Kleid oder einen Jumpsuit mit einem Unterteil kombiniert.');
+            }
+
+            // Zeigt alle Hinweise gemeinsam an, ohne das Speichern zu verbieten
+            if (warnings.length > 0) {
                 const confirmed = window.confirm(
-                    'Dein Outfit ist möglicherweise unvollständig. ' +
-                    'Hast du ein Oberteil, Unterteil oder Schuhe vergessen? ' +
-                    'Möchtest du es trotzdem speichern?'
+                    warnings.join('\n\n') +
+                    '\n\nMöchtest du das Outfit trotzdem speichern?'
                 );
 
                 if (!confirmed) {
                     return;
                 }
             }
+
 
             try {
                 const response = await fetch(`/api/combinations?ownerId=${ownerId}`, {
@@ -131,6 +165,18 @@ export default function CreateCombination() {
     useEffect(() => {
         loadItems();
     }, []);
+    // Ermittelt die verfügbaren Unterkategorien der ausgewählten Hauptkategorie
+    const availableSubCategories = [...new Set(
+        items
+            .filter(item => !categoryFilter || item.category === categoryFilter)
+            .map(item => item.subCategory)
+    )];
+
+// Filtert die angezeigten Kleidungsstücke
+    const filteredItems = items.filter(item =>
+        (!categoryFilter || item.category === categoryFilter) &&
+        (!subCategoryFilter || item.subCategory === subCategoryFilter)
+    );
 
     return (
         <main style={{ padding: '32px' }}>
@@ -207,11 +253,60 @@ export default function CreateCombination() {
                 </label>
             </div>
             <h2>Mein Kleiderschrank</h2>
+                {/* Filter nach Hauptkategorie */}
+                <label>
+                    Kategorie:
+                    <select
+                        value={categoryFilter}
+                        onChange={event => {
+                            setCategoryFilter(event.target.value);
+                            setSubCategoryFilter('');
+                        }}
+                    >
+                        <option value="">Alle Kategorien</option>
+                        <option value="TOP">Oberteile</option>
+                        <option value="BOTTOM">Unterteile</option>
+                        <option value="FULL_BODY">Kleider und Jumpsuits</option>
+                        <option value="SHOES">Schuhe</option>
+                        <option value="JEWELRY">Schmuck</option>
+                        <option value="ACCESSORIES">Accessoires</option>
+                    </select>
+                </label>
+
+                {/* Filter nach Unterkategorie */}
+                <label>
+                    Kleidungsart:
+                    <select
+                        value={subCategoryFilter}
+                        onChange={event => setSubCategoryFilter(event.target.value)}
+                    >
+                        <option value="">Alle Kleidungsarten</option>
+
+                        {availableSubCategories.map(subCategory => (
+                            <option key={subCategory} value={subCategory}>
+                                {subCategory}
+                            </option>
+                        ))}
+                    </select>
+                </label>
+
+                {/* Setzt beide Kleidungsfilter zurück */}
+                <button
+                    type="button"
+                    onClick={() => {
+                        setCategoryFilter('');
+                        setSubCategoryFilter('');
+                    }}
+                >
+                    Filter zurücksetzen
+                </button>
+
+                <p>Gefundene Kleidungsstücke: {filteredItems.length}</p>
 
             {error && <p role="alert">{error}</p>}
 
             {/* Kleidungsstücke mit Auswahlmöglichkeit anzeigen */}
-            {items.map(item => (
+                {filteredItems.map(item => (
                 <div key={item.id}>
                     <label>
                         <input
