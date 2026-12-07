@@ -78,7 +78,7 @@ export default function OutfitSuggestions() {
 
         const name = window.prompt('Wie soll dein Outfit heißen?');
 
-        if (name === null || !name.trim() === '') {
+        if (name === null || !name.trim() === ''){
             return;
         }
 
