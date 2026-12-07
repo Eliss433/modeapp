@@ -7,11 +7,12 @@ import CreateCombination from './CreateCombination';
 import OutfitSuggestions from './OutfitSuggestions';
 import SavedCombinations from './SavedCombinations';
 import Spiegel from './spiegel';
+import MyItemsPage from './pages/MyItemsPage';
 //welche Unterseite angezeigt wird, ohne die gesamte Webseite neuzuladen
 function App() {
 
     const [page, setPage] = useState(window.location.hash);
-
+    const userId = 2; //TODO ändern
     useEffect(() => {
 
         function handleNavigation() {
@@ -34,11 +35,13 @@ function App() {
                 ? <OutfitSuggestions />
                 : page === '#/meine-kombinationen'
                     ? <SavedCombinations />
-                    : page === '#/eigene-kombination'
+                  : page === '#/eigene-kombination'
                         ? <CreateCombination />
-                        : page === '#/spiegel'
-                            ? <Spiegel />
-                            : <Home />
+                      : page === '#/spiegel'
+                          ? <Spiegel />
+                           : page === '#/mein-kleiderschrank'
+                              ? <MyItemsPage userId={userId} />
+                : <Home />
             }
         </>
     );

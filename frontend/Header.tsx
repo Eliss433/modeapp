@@ -17,7 +17,7 @@ export default function Header() {
                         </li>
 
                         <li>
-                            <a href="#">Dein Schrank</a>
+                            <a href="#/mein-kleiderschrank">Mein Kleiderschrank</a>
                         </li>
 
                         <li>
