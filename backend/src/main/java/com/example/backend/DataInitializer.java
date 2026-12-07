@@ -40,11 +40,11 @@ public class DataInitializer implements CommandLineRunner {
                     return userRepository.save(user);
                 });
 
-        // Keine Duplikate bei erneutem Start
+        /** Keine Duplikate bei erneutem Start
         if (!itemRepository.findByOwnerId(anna.getId()).isEmpty()) {
             System.out.println("Testdaten existieren bereits.");
             return;
-        }
+        }*/
 
         List<SeedItem> items = List.of(
 
@@ -138,12 +138,70 @@ public class DataInitializer implements CommandLineRunner {
             s("Abendtasche", "Gold", "79.99", Category.ACCESSORIES, SubCategory.CLOTH, Season.ALL_SEASONS, Occasion.PARTY, false),
             s("Strickmütze", "Creme", "22.99", Category.ACCESSORIES, SubCategory.HAT, Season.WINTER, Occasion.OUTDOOR, false),
             s("Bucket Hat", "Grün", "24.99", Category.ACCESSORIES, SubCategory.HAT, Season.SUMMER, Occasion.OUTDOOR, false),
-            s("Stoffgürtel", "Dunkelblau", "19.99", Category.ACCESSORIES, SubCategory.BELT, Season.ALL_SEASONS, Occasion.UNI, false)
+            s("Stoffgürtel", "Dunkelblau", "19.99", Category.ACCESSORIES, SubCategory.BELT, Season.ALL_SEASONS, Occasion.UNI, false),
+            // ZUSÄTZLICHE TESTDATEN – DATE
+            s("Elegante Bluse", "Weiß", "39.99", Category.TOP, SubCategory.BLOUSE, Season.ALL_SEASONS, Occasion.DATE, false),
+            s("Satintop", "Beige", "29.99", Category.TOP, SubCategory.TOP, Season.ALL_SEASONS, Occasion.DATE, false),
+            s("Elegante Stiefeletten", "Schwarz", "79.99", Category.SHOES, SubCategory.BOOTS, Season.ALL_SEASONS, Occasion.DATE, false),
+
+            // PARTY
+            s("Glitzertop", "Schwarz", "29.99", Category.TOP, SubCategory.TOP, Season.ALL_SEASONS, Occasion.PARTY, false),
+            s("Partyhose", "Schwarz", "49.99", Category.BOTTOM, SubCategory.TROUSERS, Season.ALL_SEASONS, Occasion.PARTY, false),
+
+            // WORK
+            s("Businesshemd", "Weiß", "49.99", Category.TOP, SubCategory.BLOUSE, Season.ALL_SEASONS, Occasion.WORK, false),
+            s("Business-Schuhe", "Schwarz", "89.99", Category.SHOES, SubCategory.BOOTS, Season.ALL_SEASONS, Occasion.WORK, false),
+
+            // OUTDOOR
+            s("Outdoor-Shirt", "Weiß", "29.99", Category.TOP, SubCategory.SHIRT, Season.ALL_SEASONS, Occasion.OUTDOOR, false),
+            s("Outdoor-Pullover", "Grau", "39.99", Category.TOP, SubCategory.SWEATER, Season.ALL_SEASONS, Occasion.OUTDOOR, false),
+            s("Wanderhose", "Schwarz", "59.99", Category.BOTTOM, SubCategory.TROUSERS, Season.ALL_SEASONS, Occasion.OUTDOOR, false),
+            s("Wanderschuhe", "Schwarz", "99.99", Category.SHOES, SubCategory.BOOTS, Season.ALL_SEASONS, Occasion.OUTDOOR, false),
+
+            // SPORT
+            s("Fitnessshirt", "Weiß", "24.99", Category.TOP, SubCategory.SHIRT, Season.ALL_SEASONS, Occasion.SPORT, false),
+            s("Sportleggings", "Schwarz", "39.99", Category.BOTTOM, SubCategory.TROUSERS, Season.ALL_SEASONS, Occasion.SPORT, false),
+
+            // FORMAL
+            s("Festliche Schuhe", "Schwarz", "89.99", Category.SHOES, SubCategory.BOOTS, Season.ALL_SEASONS, Occasion.FORMAL, false),
+
+            // MILDE TEMPERATUREN
+            s("Leichter Pullover", "Beige", "39.99", Category.TOP, SubCategory.SWEATER, Season.MODERATE, Occasion.UNI, false),
+            s("Leichte Strickbluse", "Weiß", "39.99", Category.TOP, SubCategory.BLOUSE, Season.MODERATE, Occasion.DATE, false),
+            s("Langarm-Partytop", "Schwarz", "34.99", Category.TOP, SubCategory.TOP, Season.MODERATE, Occasion.PARTY, false),
+            s("Businesspullover", "Grau", "49.99", Category.TOP, SubCategory.SWEATER, Season.MODERATE, Occasion.WORK, false),
+            s("Wanderpullover", "Beige", "49.99", Category.TOP, SubCategory.SWEATER, Season.MODERATE, Occasion.OUTDOOR, false),
+            s("Trainingsshirt", "Grau", "29.99", Category.TOP, SubCategory.SHIRT, Season.MODERATE, Occasion.SPORT, false),
+            s("Festliche Bluse", "Weiß", "59.99", Category.TOP, SubCategory.BLOUSE, Season.MODERATE, Occasion.FORMAL, false)
         );
 
+        /**int index = 0;
+
+        for (SeedItem data : items) {
+            Item item = new Item();
+
+         */
+        /**
+         *  Jedes Test-Item wird einzeln auf Duplikate geprüft
+         *  Die bisherige Prüfung hat das Anlegen neuer Items verhindert,
+         *  sobald der User bereits Kleidungsstücke besaß
+         *
+         */
         int index = 0;
 
         for (SeedItem data : items) {
+
+            // Prüft anhand des Namens, ob das Item bereits existiert
+            // Bereits vorhandene Kleidungsstücke überspringen
+
+            boolean exists = itemRepository.findByOwnerId(anna.getId())
+                    .stream()
+                    .anyMatch(existing -> existing.getName().equals(data.name()));
+
+            if (exists) {
+                continue;
+            }
+
             Item item = new Item();
 
             item.setName(data.name());

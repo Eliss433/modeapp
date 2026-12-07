@@ -1,10 +1,10 @@
 /**
  *
- * Combination[]	Array mit gespeicherten Outfits
- * setCombinations()	Speichert die erhaltenen Outfits im State
- * useEffect()	Führt beim Öffnen der Unterseite den Datenabruf aus
- * map()	Erstellt für jedes gespeicherte Outfit eine Karte
- * find()	Findet das Kleidungsstück anhand seiner ID
+ * Combination[]    Array mit gespeicherten Outfits
+ * setCombinations()    Speichert die erhaltenen Outfits im State
+ * useEffect()  Führt beim Öffnen der Unterseite den Datenabruf aus
+ * map()    Erstellt für jedes gespeicherte Outfit eine Karte
+ * find()   Findet das Kleidungsstück anhand seiner ID
  *
  */
 import { useEffect, useState } from 'react';
@@ -13,13 +13,31 @@ interface Combination {
     id: number;
     name: string;
     itemIds: number[];
+    description: string | null;
+    season: string | null;
+    occasion: string | null;
+}
+
+// Aufbau der paginierten Antwort vom Backend
+interface PaginatedResponse {
+    content: Combination[];
+    page: {
+        size: number;
+        number: number;
+        totalElements: number;
+        totalPages: number;
+    };
 }
 
 interface Item {
     id: number;
     name: string;
     color: string | null;
+    category: string;
+    borrowed: boolean;
+    subCategory: string;
 }
+
 export default function SavedCombinations() {
 
     const ownerId = 1;
@@ -31,14 +49,54 @@ export default function SavedCombinations() {
     const [deleting, setDeleting] = useState(false);
     const [editing, setEditing] = useState(false);
 
+    // Speichert die Kombination, die aktuell bearbeitet wird
+    const [editingCombination, setEditingCombination] =
+        useState<Combination | null>(null);
+
+    // Speichert die aktuelle Seite und die Gesamtanzahl der Seiten
+    const [page, setPage] = useState(0);
+    const [totalPages, setTotalPages] = useState(0);
+    const [reloadVersion, setReloadVersion] = useState(0);
+    // Speichert die ausgewählten Filter für gespeicherte Kombinationen
+    const [nameFilter, setNameFilter] = useState('');
+    const [seasonFilter, setSeasonFilter] = useState('');
+    const [occasionFilter, setOccasionFilter] = useState('');
+    // Filter für Kleidungsstücke im Bearbeitungsbereich
+    const [categoryFilter, setCategoryFilter] = useState('');
+    const [subCategoryFilter, setSubCategoryFilter] = useState('');
+
+    const size = 2; // Anzahl der Kombinationen pro Seite
+
+
     /** Lädt gespeicherte Kombinationen und Kleidungsstücke. */
     useEffect(() => {
 
         async function loadCombinations() {
 
+            // Zeigt den Ladezustand auch beim Seitenwechsel an
+            setLoading(true);
+            setError('');
+
             try {
+                // Erstellt die Parameter für Pagination und Filterung
+                const params = new URLSearchParams({
+                    page: String(page),
+                    size: String(size),
+                    name: nameFilter
+                });
+
+                // Fügt die optionalen Filter hinzu
+                if (seasonFilter) {
+                    params.set('season', seasonFilter);
+                }
+
+                if (occasionFilter) {
+                    params.set('occasion', occasionFilter);
+                }
+
+                // Ruft die gefilterten Kombinationen seitenweise ab
                 const response = await fetch(
-                    `/api/combinations/user/${ownerId}`
+                    `/api/combinations/user/${ownerId}?${params.toString()}`
                 );
 
                 const itemsResponse = await fetch(
@@ -49,7 +107,17 @@ export default function SavedCombinations() {
                     throw new Error('API-Anfrage fehlgeschlagen');
                 }
 
-                setCombinations(await response.json());
+                // Liest die Kombinationen und Seiteninformationen aus der Antwort
+                const data: PaginatedResponse = await response.json();
+
+                setCombinations(data.content);
+                setTotalPages(data.page.totalPages);
+
+                // Verhindert eine ungültige Seite nach dem Löschen
+                if (page > 0 && page >= data.page.totalPages) {
+                    setPage(Math.max(0, data.page.totalPages - 1));
+                }
+
                 setItems(await itemsResponse.json());
 
             } catch {
@@ -61,9 +129,9 @@ export default function SavedCombinations() {
 
         loadCombinations();
 
-    }, []
+    }, [page, reloadVersion, nameFilter, seasonFilter, occasionFilter]);
 
-    );
+
     /** Löscht eine gespeicherte Kombination. */
     async function deleteCombination(id: number) {
 
@@ -89,13 +157,18 @@ export default function SavedCombinations() {
                 previous.filter(combination => combination.id !== id)
             );
 
+            // Lädt die aktuelle Seite nach dem Löschen erneut
+            setReloadVersion(previous => previous + 1);
+
         } catch {
             window.alert('Das Outfit konnte nicht gelöscht werden.');
         } finally {
             setDeleting(false);
         }
     }
-    /** Ändert den Namen einer gespeicherten Kombination. */
+
+
+    /** Lädt eine gespeicherte Kombination zur Bearbeitung. */
     async function editCombination(id: number) {
 
         setEditing(true);
@@ -107,64 +180,336 @@ export default function SavedCombinations() {
                 throw new Error('Laden fehlgeschlagen');
             }
 
-            const combination = await response.json();
+            const combination: Combination = await response.json();
 
-            const name = window.prompt(
-                'Neuer Outfit-Name:',
-                combination.name
+            // Speichert die bisherige Kombination zur Bearbeitung
+            setEditingCombination(combination);
+
+        } catch {
+            window.alert('Das Outfit konnte nicht geladen werden.');
+        } finally {
+            setEditing(false);
+        }
+    }
+
+
+    /** Speichert die Änderungen einer bestehenden Kombination. */
+    async function updateCombination() {
+
+        if (!editingCombination) {
+            return;
+        }
+
+        // Prüft, ob ein Name eingegeben wurde
+        if (!editingCombination.name.trim()) {
+            window.alert('Bitte einen Namen eingeben.');
+            return;
+        }
+
+        // Prüft, ob mindestens ein Kleidungsstück ausgewählt wurde
+        if (editingCombination.itemIds.length === 0) {
+            window.alert('Bitte mindestens ein Kleidungsstück auswählen.');
+            return;
+        }
+
+        // Ermittelt die ausgewählten Kleidungsstücke
+        const selectedItems = items.filter(item =>
+            editingCombination.itemIds.includes(item.id)
+        );
+
+        // Prüft die vorhandenen Kleidungskategorien
+        // Zählt die ausgewählten Kleidungsstücke nach Kategorien
+        const topCount = selectedItems.filter(item => item.category === 'TOP').length;
+        const bottomCount = selectedItems.filter(item => item.category === 'BOTTOM').length;
+        const fullBodyCount = selectedItems.filter(item => item.category === 'FULL_BODY').length;
+        const shoesCount = selectedItems.filter(item => item.category === 'SHOES').length;
+
+        // Sammelt Hinweise zu ungewöhnlichen oder unvollständigen Outfits
+        const warnings: string[] = [];
+
+        // Prüft, ob das Outfit vollständig ist
+        const isComplete =
+            (fullBodyCount > 0 || (topCount > 0 && bottomCount > 0))
+            && shoesCount > 0;
+
+        if (!isComplete) {
+            warnings.push('Dein Outfit ist möglicherweise unvollständig.');
+        }
+
+        // Prüft, ob mehrere Unterteile ausgewählt wurden
+        if (bottomCount > 1) {
+            warnings.push('Du hast mehrere Hosen oder Röcke ausgewählt.');
+        }
+
+        // Prüft, ob mehrere Paar Schuhe ausgewählt wurden
+        if (shoesCount > 1) {
+            warnings.push('Du hast mehrere Paar Schuhe ausgewählt.');
+        }
+
+        // Prüft, ob mehrere Kleider oder Jumpsuits ausgewählt wurden
+        if (fullBodyCount > 1) {
+            warnings.push('Du hast mehrere Kleider oder Jumpsuits ausgewählt.');
+        }
+
+        // Prüft die Kombination von Kleidern und Unterteilen
+        if (fullBodyCount > 0 && bottomCount > 0) {
+            warnings.push('Du hast ein Kleid oder einen Jumpsuit mit einem Unterteil kombiniert.');
+        }
+
+        // Zeigt alle Hinweise gemeinsam an, ohne das Speichern zu verbieten
+        if (warnings.length > 0) {
+            const confirmed = window.confirm(
+                warnings.join('\n\n') +
+                '\n\nMöchtest du das Outfit trotzdem speichern?'
             );
 
-            if (name === null || !name.trim()) {
+            if (!confirmed) {
                 return;
             }
+        }
 
-            const updateResponse = await fetch(
-                `/api/combinations/${id}?ownerId=${ownerId}`,
+
+        setEditing(true);
+
+        try {
+            const response = await fetch(
+                `/api/combinations/${editingCombination.id}?ownerId=${ownerId}`,
                 {
                     method: 'PUT',
                     headers: {
                         'Content-Type': 'application/json'
                     },
                     body: JSON.stringify({
-                        name: name.trim(),
-                        description: combination.description,
-                        season: combination.season,
-                        occasion: combination.occasion,
-                        itemIds: combination.itemIds
+                        name: editingCombination.name.trim(),
+                        description: editingCombination.description,
+                        season: editingCombination.season,
+                        occasion: editingCombination.occasion,
+                        itemIds: editingCombination.itemIds
                     })
                 }
             );
 
-            if (!updateResponse.ok) {
+            if (!response.ok) {
                 throw new Error('Bearbeiten fehlgeschlagen');
             }
 
-            const updated = await updateResponse.json();
+            const updated: Combination = await response.json();
 
+            // Aktualisiert die bearbeitete Kombination in der Anzeige
             setCombinations(previous =>
                 previous.map(combination =>
-                    combination.id === id ? updated : combination
+                    combination.id === updated.id ? updated : combination
                 )
             );
 
+            // Lädt die aktuelle Seite nach dem Bearbeiten erneut
+            setReloadVersion(previous => previous + 1);
+
+            // Schließt den Bearbeitungsbereich
+            setEditingCombination(null);
+
+            window.alert('Kombination erfolgreich bearbeitet.');
+
         } catch {
-            window.alert('Das Outfit konnte nicht bearbeitet werden.');
+            window.alert('Die Kombination konnte nicht gespeichert werden.');
         } finally {
             setEditing(false);
         }
     }
+    // Ermittelt die verfügbaren Unterkategorien
+    const availableSubCategories = [...new Set(
+        items
+            .filter(item => !categoryFilter || item.category === categoryFilter)
+            .map(item => item.subCategory)
+    )];
+
+    // Filtert die angezeigten Kleidungsstücke
+    const filteredItems = items.filter(item =>
+        (!categoryFilter || item.category === categoryFilter) &&
+        (!subCategoryFilter || item.subCategory === subCategoryFilter)
+    );
 
     return (
         <main style={{ padding: '32px' }}>
 
             <h1>Meine Kombinationen</h1>
+            {/* Filter für gespeicherte Kombinationen */}
+            <section>
+                <h2>Kombinationen filtern</h2>
+
+                <label>
+                    Name:
+                    <input
+                        type="text"
+                        value={nameFilter}
+                        placeholder="Outfit suchen..."
+                        onChange={event => {
+                            setNameFilter(event.target.value);
+                            setPage(0);
+                        }}
+                    />
+                </label>
+
+                <label>
+                    Jahreszeit:
+                    <select
+                        value={seasonFilter}
+                        onChange={event => {
+                            setSeasonFilter(event.target.value);
+                            setPage(0);
+                        }}
+                    >
+                        <option value="">Alle Jahreszeiten</option>
+                        <option value="SPRING">Frühling</option>
+                        <option value="SUMMER">Sommer</option>
+                        <option value="AUTUMN">Herbst</option>
+                        <option value="WINTER">Winter</option>
+                        <option value="MODERATE">Mild</option>
+                        <option value="ALL_SEASONS">Ganzjährig</option>
+                    </select>
+                </label>
+
+                <label>
+                    Anlass:
+                    <select
+                        value={occasionFilter}
+                        onChange={event => {
+                            setOccasionFilter(event.target.value);
+                            setPage(0);
+                        }}
+                    >
+                        <option value="">Alle Anlässe</option>
+                        <option value="UNI">Uni</option>
+                        <option value="DATE">Date</option>
+                        <option value="PARTY">Party</option>
+                        <option value="WORK">Arbeit</option>
+                        <option value="OUTDOOR">Outdoor</option>
+                        <option value="SPORT">Sport</option>
+                        <option value="FORMAL">Festlich</option>
+                    </select>
+                </label>
+
+                {/* Setzt sämtliche Filter zurück */}
+                <button onClick={() => {
+                    setNameFilter('');
+                    setSeasonFilter('');
+                    setOccasionFilter('');
+                    setPage(0);
+                }}>
+                    Filter zurücksetzen
+                </button>
+            </section>
+
+            {/* Bearbeitungsbereich für die ausgewählte Kombination */}
+            {editingCombination && (
+                <section>
+                    <h2>Kombination bearbeiten</h2>
+
+                    <label>
+                        Name:
+                        <input
+                            type="text"
+                            value={editingCombination.name}
+                            onChange={event => setEditingCombination({
+                                ...editingCombination,
+                                name: event.target.value
+                            })}
+                        />
+                    </label>
+
+                    <h3>Kleidungsstücke auswählen</h3>
+                    {/* Filter nach Hauptkategorie */}
+                    <label>
+                        Kategorie:
+                        <select
+                            value={categoryFilter}
+                            onChange={event => {
+                                setCategoryFilter(event.target.value);
+                                setSubCategoryFilter('');
+                            }}
+                        >
+                            <option value="">Alle Kategorien</option>
+                            <option value="TOP">Oberteile</option>
+                            <option value="BOTTOM">Unterteile</option>
+                            <option value="FULL_BODY">Kleider und Jumpsuits</option>
+                            <option value="SHOES">Schuhe</option>
+                            <option value="JEWELRY">Schmuck</option>
+                            <option value="ACCESSORIES">Accessoires</option>
+                        </select>
+                    </label>
+
+                    {/* Filter nach Unterkategorie */}
+                    <label>
+                        Kleidungsart:
+                        <select
+                            value={subCategoryFilter}
+                            onChange={event => setSubCategoryFilter(event.target.value)}
+                        >
+                            <option value="">Alle Kleidungsarten</option>
+
+                            {availableSubCategories.map(subCategory => (
+                                <option key={subCategory} value={subCategory}>
+                                    {subCategory}
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+
+                    {/* Setzt beide Kleidungsfilter zurück */}
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setCategoryFilter('');
+                            setSubCategoryFilter('');
+                        }}
+                    >
+                        Kleidungsfilter zurücksetzen
+                    </button>
+
+                    {filteredItems
+                        .filter(item => !item.borrowed ||
+                            editingCombination.itemIds.includes(item.id))
+                        .map(item => (
+                            <div key={item.id}>
+                                <label>
+                                    <input
+                                        type="checkbox"
+                                        checked={editingCombination.itemIds.includes(item.id)}
+                                        onChange={() => {
+                                            const selectedIds = editingCombination.itemIds;
+
+                                            setEditingCombination({
+                                                ...editingCombination,
+                                                itemIds: selectedIds.includes(item.id)
+                                                    ? selectedIds.filter(id => id !== item.id)
+                                                    : [...selectedIds, item.id]
+                                            });
+                                        }}
+                                    />
+                                    {item.name} – {item.color}
+                                </label>
+                            </div>
+                        ))}
+
+                    <button
+                        onClick={updateCombination}
+                        disabled={editing}
+                    >
+                        Änderungen speichern
+                    </button>
+
+                    <button onClick={() => setEditingCombination(null)}>
+                        Abbrechen
+                    </button>
+                </section>
+            )}
 
             {loading && <p>Wird geladen...</p>}
 
             {error && <p>{error}</p>}
 
             {!loading && !error && combinations.length === 0 && (
-                <p>Du hast noch keine Outfits gespeichert.</p>
+                <p>Keine passenden Kombinationen gefunden.</p>
             )}
 
             <div style={{
@@ -199,12 +544,14 @@ export default function SavedCombinations() {
                                 </p>
                             );
                         })}
+
                         <button
                             onClick={() => deleteCombination(combination.id)}
                             disabled={deleting}
                         >
                             Löschen
                         </button>
+
                         <button
                             onClick={() => editCombination(combination.id)}
                             disabled={editing || deleting}
@@ -217,7 +564,27 @@ export default function SavedCombinations() {
 
             </div>
 
+            {/* Navigation zwischen den Seiten */}
+            <div>
+                <button
+                    disabled={page === 0 || loading || editing || deleting}
+                    onClick={() => setPage(previous => previous - 1)}
+                >
+                    Zurück
+                </button>
+
+                <span>
+                    Seite {totalPages === 0 ? 0 : page + 1} von {totalPages}
+                </span>
+
+                <button
+                    disabled={page + 1 >= totalPages || loading || editing || deleting}
+                    onClick={() => setPage(previous => previous + 1)}
+                >
+                    Weiter
+                </button>
+            </div>
+
         </main>
     );
 }
-
