@@ -24,7 +24,7 @@ public class ItemService {
         this.userRepository = userRepository;
     }
 
-     // Item erstellen
+     // create
     @Transactional
     public ItemResponse createItem(ItemRequest request, Long ownerId) {
 
@@ -50,6 +50,29 @@ public class ItemService {
 
         return mapToResponse(savedItem);
     }
+    //update
+    @Transactional
+    public ItemResponse updateItem(
+            Long id,
+            ItemRequest request) {
+
+        Item item = itemRepository.findById(id)
+                .orElseThrow(() ->
+                    new RuntimeException("Item not found"));
+
+        item.setName(request.name());
+        item.setColor(request.color());
+        item.setPrice(request.price());
+        item.setDescription(request.description());
+        item.setCategory(request.category());
+        item.setSubCategory(request.subCategory());
+        item.setSeason(request.season());
+        item.setOccasion(request.occasion());
+
+        Item updatedItem = itemRepository.save(item);
+
+        return mapToResponse(updatedItem);
+    }
 
     // Entity in Response DTO umwandeln
     private ItemResponse mapToResponse(Item item) {
@@ -69,7 +92,17 @@ public class ItemService {
             item.getOwner().getId()
         );
     }
+    //delete
+    @Transactional
+    public void deleteItem(Long id) {
 
+        Item item = itemRepository.findById(id)
+                .orElseThrow(() ->
+                    new RuntimeException("Item not found"));
+
+        itemRepository.delete(item);
+    }
+    //read
     // Alle Items eines Users anzeigen
     @Transactional(readOnly = true)
     public List<ItemResponse> getItemsByUser(Long userId) {

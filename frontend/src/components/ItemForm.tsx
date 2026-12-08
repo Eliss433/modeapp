@@ -1,0 +1,205 @@
+
+import { useState } from "react";
+import type { FormEvent } from "react";
+import type { Item } from "../types/Item";
+import type { ItemInput } from "../api/items";
+import {
+    colorOptions,
+    categoryOptions,
+    subCategoryOptions,
+    seasonOptions,
+    occasionOptions,
+} from "../constants/itemOptions";
+
+interface ItemFormProps {
+    item?: Item;
+    onSave: (data: ItemInput) => Promise<void>;
+    onCancel: () => void;
+}
+
+function ItemForm({ item, onSave, onCancel }: ItemFormProps) {
+
+    const [name, setName] = useState(item?.name ?? "");
+    const [color, setColor] = useState(item?.color ?? "");
+    const [price, setPrice] = useState(
+        item?.price != null ? String(item.price) : ""
+    );
+    const [description, setDescription] = useState(
+        item?.description ?? ""
+    );
+    const [category, setCategory] = useState(item?.category ?? "");
+    const [subCategory, setSubCategory] = useState(
+        item?.subCategory ?? ""
+    );
+    const [season, setSeason] = useState(item?.season ?? "");
+    const [occasion, setOccasion] = useState(item?.occasion ?? "");
+
+    const [saving, setSaving] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    async function handleSubmit(e: FormEvent<HTMLFormElement>) {
+        e.preventDefault();
+
+        setSaving(true);
+        setError(null);
+
+        try {
+            await onSave({
+                name,
+                color: color || null,
+                price: price === "" ? null : Number(price),
+                description: description || null,
+                category,
+                subCategory,
+                season,
+                occasion
+            });
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Speichern fehlgeschlagen."
+            );
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    return (
+        <form className="item-form" onSubmit={handleSubmit}>
+
+            <h2>{item ? "Item bearbeiten" : "Neues Item hinzufügen"}</h2>
+
+            <label>
+                Name *
+                <input
+                    value={name}
+                    onChange={e => setName(e.target.value)}
+                    required
+                />
+            </label>
+
+            <label>
+                Preis in €
+                <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={price}
+                    onChange={e => setPrice(e.target.value)}
+                />
+            </label>
+
+            <label>
+                Farbe
+                <select
+                    value={color}
+                    onChange={e => setColor(e.target.value)}
+                >
+                    <option value="">Farbe auswählen</option>
+                    {colorOptions.map(colorOption => (
+                        <option key={colorOption} value={colorOption}>
+                            {colorOption}
+                        </option>
+                    ))}
+                </select>
+            </label>
+
+            <label>
+                Kategorie *
+                <select
+                    value={category}
+                    onChange={e => setCategory(e.target.value)}
+                    required
+                >
+                    <option value="">Kategorie auswählen</option>
+                    {categoryOptions.map(option => (
+                        <option key={option.value} value={option.value}>
+                            {option.label}
+                        </option>
+                    ))}
+                </select>
+            </label>
+
+            <label>
+                Unterkategorie *
+                <select
+                    value={subCategory}
+                    onChange={e => setSubCategory(e.target.value)}
+                    required
+                >
+                    <option value="">Unterkategorie auswählen</option>
+                    {subCategoryOptions.map(option => (
+                        <option key={option.value} value={option.value}>
+                            {option.label}
+                        </option>
+                    ))}
+                </select>
+            </label>
+
+            <label>
+                Jahreszeit *
+                <select
+                    value={season}
+                    onChange={e => setSeason(e.target.value)}
+                    required
+                >
+                    <option value="">Jahreszeit auswählen</option>
+                    {seasonOptions.map(option => (
+                        <option key={option.value} value={option.value}>
+                            {option.label}
+                        </option>
+                    ))}
+                </select>
+            </label>
+
+            <label>
+                Anlass *
+                <select
+                    value={occasion}
+                    onChange={e => setOccasion(e.target.value)}
+                    required
+                >
+                    <option value="">Anlass auswählen</option>
+                    {occasionOptions.map(option => (
+                        <option key={option.value} value={option.value}>
+                            {option.label}
+                        </option>
+                    ))}
+                </select>
+            </label>
+
+            <label>
+                Beschreibung
+                <textarea
+                    value={description}
+                    onChange={e => setDescription(e.target.value)}
+                    maxLength={1000}
+                />
+            </label>
+
+            {error && <p className="error-message">{error}</p>}
+
+            <div className="form-buttons">
+                <button type="submit" disabled={saving}>
+                    {saving
+                        ? "Wird gespeichert ..."
+                        : item
+                            ? "Änderungen speichern"
+                            : "Item erstellen"}
+                </button>
+
+                <button
+                    type="button"
+                    onClick={onCancel}
+                    disabled={saving}
+                >
+                    Abbrechen
+                </button>
+            </div>
+
+        </form>
+    );
+}
+
+export default ItemForm;

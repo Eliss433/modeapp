@@ -20,7 +20,15 @@ public class ItemController {
     public ItemController(ItemService itemService) {
         this.itemService = itemService;
     }
+    //update
+    @PutMapping("/{id}")
+    public ItemResponse updateItem(
+            @PathVariable Long id,
+            @Valid @RequestBody ItemRequest request) {
 
+        return itemService.updateItem(id, request);
+    }
+    //read
     // Alle Items eines Users
     @GetMapping("/user/{userId}")
     public List<ItemResponse> getItemsByUser(
@@ -37,7 +45,7 @@ public class ItemController {
         return itemService.getItemById(id);
     }
 
-    // Neues Item erstellen
+    // create
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ItemResponse createItem(
@@ -45,5 +53,14 @@ public class ItemController {
             @RequestParam Long ownerId) {
 
         return itemService.createItem(request, ownerId);
+    }
+
+    //delete
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteItem(
+            @PathVariable Long id) {
+
+        itemService.deleteItem(id);
     }
 }
