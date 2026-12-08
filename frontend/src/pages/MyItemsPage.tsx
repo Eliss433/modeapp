@@ -2,8 +2,26 @@
 import { useEffect, useState } from "react";
 
 import type { Item } from "../types/Item";
-import { getItemsByUser } from "../api/items";
+import type { ItemInput } from "../api/items";
+
+import {
+    getItemsByUser,
+    createItem,
+    updateItem,
+    deleteItem
+} from "../api/items";
+
 import ItemCard from "../components/ItemCard";
+import ItemForm from "../components/ItemForm";
+import type {
+    SortCriterion,
+    SortDirection,
+    ItemFilters
+} from "../types/SortAndFilter";
+
+import ItemSort from "../components/ItemSort";
+import ItemFilter from "../components/ItemFilter";
+import useFilteredItems from "../hooks/useFilteredItems";
 
 interface MyItemsPageProps {
     userId: number;
@@ -15,72 +33,233 @@ function MyItemsPage({ userId }: MyItemsPageProps) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
+    const [showForm, setShowForm] = useState(false);
+    const [editingItem, setEditingItem] = useState<Item | null>(null);
+    const [sortCriterion, setSortCriterion] =
+        useState<SortCriterion | "">("");
+
+    const [sortDirection, setSortDirection] =
+        useState<SortDirection>("asc");
+
+    const [filters, setFilters] = useState<ItemFilters>({
+        category: "all",
+        color: "all",
+        season: "all",
+        occasion: "all",
+        borrowed: "all"
+    });
+    const [showFilters, setShowFilters] = useState<boolean>(false);
+    const sortedItems = useFilteredItems({
+        items,
+        filters,
+        sortCriterion,
+        sortDirection
+    });
+
+    function handleReset() {
+        setSortCriterion("");
+        setSortDirection("asc");
+
+        setFilters({
+            category: "all",
+            color: "all",
+            season: "all",
+            occasion: "all",
+            borrowed: "all"
+        });
+    }
+    // Items laden
+    async function loadItems() {
+        try {
+            setError(null);
+
+            const data = await getItemsByUser(userId);
+            setItems(data);
+
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Items konnten nicht geladen werden."
+            );
+        } finally {
+            setLoading(false);
+        }
+    }
+
     useEffect(() => {
+        setLoading(true);
+        loadItems();
+    }, [userId]);
 
-        async function loadItems() {
-            try {
-                setLoading(true);
-                setError(null);
+    // Neues Item erstellen oder bestehendes bearbeiten
+    async function handleSave(data: ItemInput) {
 
-                const data = await getItemsByUser(userId);
+        if (editingItem) {
 
-                setItems(data);
+            const updatedItem = await updateItem(
+                editingItem.id,
+                data
+            );
 
-            } catch (err) {
-                setError(
-                    err instanceof Error
-                        ? err.message
-                        : "Ein unbekannter Fehler ist aufgetreten."
-                );
-            } finally {
-                setLoading(false);
-            }
+            setItems(current =>
+                current.map(item =>
+                    item.id === updatedItem.id
+                        ? updatedItem
+                        : item
+                )
+            );
+
+        } else {
+
+            const newItem = await createItem(data, userId);
+
+            setItems(current => [...current, newItem]);
         }
 
-        loadItems();
+        setShowForm(false);
+        setEditingItem(null);
+    }
 
-    }, [userId]);
+    // Bearbeiten öffnen
+    function handleEdit(item: Item) {
+        setEditingItem(item);
+        setShowForm(true);
+    }
+
+    // Löschen
+    async function handleDelete(id: number) {
+
+        const confirmed = window.confirm(
+            "Möchtest du dieses Item wirklich löschen?"
+        );
+
+        if (!confirmed) return;
+
+        try {
+            await deleteItem(id);
+
+            setItems(current =>
+                current.filter(item => item.id !== id)
+            );
+
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : "Item konnte nicht gelöscht werden."
+            );
+        }
+    }
+
+    // Formular schließen
+    function handleCancel() {
+        setShowForm(false);
+        setEditingItem(null);
+    }
 
     if (loading) {
         return <p>Dein Kleiderschrank wird geladen ...</p>;
     }
 
-    if (error) {
-        return <p className="error-message">{error}</p>;
-    }
-
     return (
-
         <main className="my-items-page">
+
             <header className="page-header">
+
                 <div>
                     <h1>Mein Kleiderschrank</h1>
-                    <p>
-                        Hier findest du alle deine Kleidungsstücke.
-                    </p>
+                    <p>Alle deine Kleidungsstücke auf einen Blick.</p>
                 </div>
-                <span className="item-count">
-                    {items.length} Items
-                </span>
-            </header>
-            {items.length === 0 ? (
-                <div className="empty-state">
-                    <h2>Dein Kleiderschrank ist noch leer.</h2>
-                    <p>Füge dein erstes Kleidungsstück hinzu!</p>
-                </div>
+                <section className="organize-section">
+                    <div className="organize-header">
+                        <div>
+                            <h2>Kleidungsstücke organisieren</h2>
+                            <p>Finde genau das, was du suchst.</p>
+                        </div>
 
-            ) : (
-                <section className="item-grid">
-                    {items.map(item => (
-                        <ItemCard
-                            key={item.id}
-                            item={item}
+                        <button type="button" onClick={handleReset}>
+                            ↺ Zurücksetzen
+                        </button>
+                    </div>
+
+                    <ItemSort
+                        sortCriterion={sortCriterion}
+                        sortDirection={sortDirection}
+                        onCriterionChange={setSortCriterion}
+                        onDirectionChange={setSortDirection}
+                    />
+
+                    <button
+                        type="button"
+                        onClick={() => setShowFilters(current => !current)}
+                        aria-expanded={showFilters}
+                    >
+                        ☷ Filtern {showFilters ? "⌃" : "⌄"}
+                    </button>
+
+                    {showFilters && (
+                        <ItemFilter
+                            items={items}
+                            filters={filters}
+                            onFilterChange={setFilters}
                         />
-                    ))}
-
+                    )}
                 </section>
+
+                <button
+                    onClick={() => {
+                        setEditingItem(null);
+                        setShowForm(true);
+                    }}
+                >
+                    + Item hinzufügen
+                </button>
+
+            </header>
+
+            {error && (
+                <p className="error-message">{error}</p>
             )}
 
+            {showForm && (
+                <ItemForm
+                    item={editingItem ?? undefined}
+                    onSave={handleSave}
+                    onCancel={handleCancel}
+                />
+            )}
+
+            <p>{sortedItems.length} Items angezeigt</p>
+
+            {items.length === 0 ? (
+
+            <div className="empty-state">
+                <h2>Dein Kleiderschrank ist noch leer.</h2>
+                <p>Füge dein erstes Kleidungsstück hinzu!</p>
+            </div>
+
+        ) : sortedItems.length === 0 ? (
+
+            <div className="empty-state">
+                <h2>Keine passenden Kleidungsstücke gefunden.</h2>
+                <p>Ändere deine Filter, um Items zu finden.</p>
+            </div>
+
+        ) : (
+
+            <section className="item-grid">
+                {sortedItems.map(item => (
+                    <ItemCard
+                        key={item.id}
+                        item={item}
+                        onEdit={handleEdit}
+                        onDelete={handleDelete}
+                    />
+                ))}
+            </section>
+
+        )}
         </main>
     );
 }
