@@ -66,7 +66,11 @@ export default function Spiegel() {
                 autoPlay
                 playsInline
                 muted
-                style={{ width: "100%", maxWidth: "400px" }}
+                style={{
+                    width: "100%",
+                    maxWidth: "400px",
+                    transform: "scaleX(-1)"
+                }}
             />
 
             <p>{meldung}</p>
