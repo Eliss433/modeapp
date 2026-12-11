@@ -7,6 +7,7 @@
  * find()   Findet das Kleidungsstück anhand seiner ID
  *
  */
+import OutfitCheck from '../components/OutfitCheck';
 import { useEffect, useState } from 'react';
 
 interface Combination {
@@ -544,6 +545,10 @@ export default function SavedCombinations() {
                                 </p>
                             );
                         })}
+                        <OutfitCheck
+                            items={items}
+                            itemIds={combination.itemIds}
+                        />
 
                         <button
                             onClick={() => deleteCombination(combination.id)}

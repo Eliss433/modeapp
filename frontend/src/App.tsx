@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 
 import Header from '../Header';
-import Home from './Home';
+import Home from './pages/Home.tsx';
 //Unterseiten Funktionen
-import CreateCombination from './CreateCombination';
-import OutfitSuggestions from './OutfitSuggestions';
-import SavedCombinations from './SavedCombinations';
-import Spiegel from './spiegel';
+import CreateCombination from './pages/CreateCombination.tsx';
+import OutfitSuggestions from './pages/OutfitSuggestions.tsx';
+import SavedCombinations from './pages/SavedCombinations.tsx';
+import Spiegel from './pages/spiegel.tsx';
 import MyItemsPage from './pages/MyItemsPage';
 //welche Unterseite angezeigt wird, ohne die gesamte Webseite neuzuladen
 function App() {
